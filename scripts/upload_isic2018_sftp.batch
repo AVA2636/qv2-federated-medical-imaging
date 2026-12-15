@@ -1,0 +1,7 @@
+lcd "C:/Users/寻塔17/Desktop/小样本/downloads/ISIC2018_clean"
+cd /home/zmh/datasets/ISIC2018_Task1
+put -a ISIC2018_Task1_Training_GroundTruth.zip
+put -a ISIC2018_Task1-2_Validation_Input.zip
+put -a ISIC2018_Task1-2_Test_Input.zip
+put -a ISIC2018_Task1-2_Training_Input.zip
+bye

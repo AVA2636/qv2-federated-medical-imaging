@@ -1,0 +1,12 @@
+{
+  "protocol_id": "flexfair-paper-v1-prostate-v1",
+  "experiment_id": "prostate_flexfair_paper_v1_all_methods_rerun_20261123",
+  "status": "frozen_before_rerun",
+  "supersedes_experiment_id": "prostate_flexfair_paper_v1_all_methods_20261121",
+  "reason": "fresh rerun after memory-safe FlexFair and deterministic chunked full-client Fed-LWR compatibility fixes",
+  "source_grid": "PROSTATE_CONFIG_GRID_flexfair-paper-v1.json",
+  "configuration_count": 97,
+  "seeds": [0, 1, 2, 3, 4],
+  "job_count": 485,
+  "ours": "qv2"
+}

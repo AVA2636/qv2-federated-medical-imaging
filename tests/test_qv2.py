@@ -1,0 +1,64 @@
+import sys
+import unittest
+from pathlib import Path
+
+
+SOURCE_ROOT = Path(__file__).resolve().parents[1] / 'src'
+sys.path.insert(0, str(SOURCE_ROOT))
+
+from FedMethods.Fairness.Weighted.Public.QV2 import QV2TrainPublic
+from tests.test_qv1 import make_qv1, stats
+
+
+def make_qv2():
+    algorithm = make_qv1()
+    algorithm.__class__ = QV2TrainPublic
+    algorithm.qv2_gap_gain = 1.0
+    algorithm.qv2_gap_weight = 0.35
+    algorithm.qv2_min_site_factor = 0.5
+    algorithm._qv2_gap_coefficients = [0.0, 0.0, 0.0]
+    return algorithm
+
+
+class QV2Tests(unittest.TestCase):
+    def test_gap_controller_boosts_low_site_and_restrains_high_site(self):
+        algorithm = make_qv2()
+        current = algorithm._audit_values(stats([0.8, 0.4, 0.7]))
+        algorithm._update_weak_coefficients(current)
+
+        self.assertLess(algorithm._qv2_gap_coefficients[0], 0.0)
+        self.assertGreater(algorithm._qv2_gap_coefficients[1], 0.0)
+        self.assertLess(algorithm._qv2_gap_coefficients[2], 0.0)
+
+    def test_gap_adjusted_weights_remain_normalized_and_bounded(self):
+        algorithm = make_qv2()
+        algorithm._ev11_audit_active = True
+        algorithm._ev11_reliability = 1.0
+        algorithm._ev11_trust = 1.0
+        algorithm._qv1_weak_coefficients = [0.0, 1.0, 0.0]
+        algorithm._qv2_gap_coefficients = [-1.0, 1.0, 0.0]
+
+        weights = algorithm._aggregation_weights([40, 35, 25])
+
+        self.assertAlmostEqual(sum(weights), 1.0)
+        self.assertGreater(weights[1], weights[0])
+        self.assertLessEqual(max(weights), algorithm.ev1_max_client_weight)
+
+    def test_max_gap_worsening_reduces_rollback_score(self):
+        algorithm = make_qv2()
+        reference = algorithm._audit_values(stats([0.70, 0.65, 0.68]))
+        current = algorithm._audit_values(stats([0.80, 0.55, 0.68]))
+
+        score = algorithm._weighted_rollback_score(current, reference)
+
+        self.assertLess(score, 0.0)
+
+    def test_entry_point_registers_qv2(self):
+        source = (SOURCE_ROOT / 'FedPublicTrain.py').read_text(encoding='utf-8')
+        self.assertIn("args.method == 'qv2'", source)
+        self.assertIn("args.alg = 'qv2'", source)
+
+
+if __name__ == '__main__':
+    unittest.main()
+
