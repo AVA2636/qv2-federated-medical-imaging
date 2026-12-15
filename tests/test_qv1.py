@@ -301,11 +301,5 @@ class QV1Tests(unittest.TestCase):
             algorithm.last_ev1_stats['qv1_weighted_score'], 0.0
         )
 
-    def test_entry_point_registers_qv1(self):
-        source = (SOURCE_ROOT / 'FedPublicTrain.py').read_text(encoding='utf-8')
-        self.assertIn("args.method == 'qv1'", source)
-        self.assertIn("args.alg = 'qv1'", source)
-
-
 if __name__ == '__main__':
     unittest.main()

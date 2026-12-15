@@ -18,8 +18,8 @@ checkpoints/
 wandb/
 tensorboard/
 *.log
-data/
-datasets/
+/data/
+/datasets/
 *.pt
 *.pth
 *.ckpt

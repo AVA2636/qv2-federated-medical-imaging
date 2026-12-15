@@ -78,8 +78,9 @@ class FedAvgTrainPublic(object):
 
         for epoch in range(self.args.epoch):
             if epoch + 1 in [64, 96]:
-                self.optimizer_list[loader_model_index].param_groups[0]['lr'] *= 0.5
-                self.optimizer_list[loader_model_index].param_groups[1]['lr'] *= 0.5
+                for optimizer in self.optimizer_list:
+                    for group in optimizer.param_groups:
+                        group['lr'] *= 0.5
 
             # Fed
             global_para = self.global_model.state_dict()

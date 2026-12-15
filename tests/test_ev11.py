@@ -196,11 +196,5 @@ class EV11Tests(unittest.TestCase):
         algorithm.args.penalty_weight = 9.0
         self.assertAlmostEqual(algorithm._control_strength(), 0.9)
 
-    def test_entry_point_registers_ev1_1(self):
-        source = (SOURCE_ROOT / 'FedPublicTrain.py').read_text(encoding='utf-8')
-        self.assertIn("args.method in ('ev1-1', 'ev11')", source)
-        self.assertIn("args.alg = 'ev11'", source)
-
-
 if __name__ == '__main__':
     unittest.main()

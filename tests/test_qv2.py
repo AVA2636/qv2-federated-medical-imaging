@@ -54,9 +54,13 @@ class QV2Tests(unittest.TestCase):
         self.assertLess(score, 0.0)
 
     def test_entry_point_registers_qv2(self):
-        source = (SOURCE_ROOT / 'FedPublicTrain.py').read_text(encoding='utf-8')
-        self.assertIn("args.method == 'qv2'", source)
-        self.assertIn("args.alg = 'qv2'", source)
+        from FedPublicTrain import build_parser, configure
+
+        args = build_parser().parse_args(['--method', 'qv2'])
+        configure(args)
+
+        self.assertEqual(args.method, 'qv2')
+        self.assertEqual(args.alg, 'qv2')
 
 
 if __name__ == '__main__':

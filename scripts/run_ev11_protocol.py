@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Fixed five-seed EV1-1 protocol for fundus or stratified polyp 5%."""
+"""Shared runner for the preliminary validation-selected protocol.
+
+The qV2 wrapper imports this module in an isolated namespace so method settings
+cannot leak between protocol modules during tests or orchestration.
+"""
 
 import argparse
 import csv

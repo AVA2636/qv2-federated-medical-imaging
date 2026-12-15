@@ -167,16 +167,5 @@ class EV1Tests(unittest.TestCase):
         ).read_text(encoding='utf-8')
         self.assertNotIn('RunFedTest', source)
 
-    def test_public_entry_point_accepts_ev1_supported_splits(self):
-        source = (SOURCE_ROOT / 'FedPublicTrain.py').read_text(encoding='utf-8')
-
-        self.assertIn("args.method == 'ev1'", source)
-        self.assertIn("args.public_dataset == 'fundus'", source)
-        self.assertIn("args.public_dataset == 'polyp'", source)
-        self.assertIn(
-            'args.sample_ratio in (0.01, 0.05, 0.1, 0.2)', source
-        )
-
-
 if __name__ == '__main__':
     unittest.main()

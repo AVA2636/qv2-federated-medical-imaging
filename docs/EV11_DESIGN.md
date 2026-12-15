@@ -9,8 +9,10 @@ audited constraint rather than an always-on penalty.
 2. Evaluate the synchronized global model on a fixed, augmentation-free view
    of each client's training data. The formal validation and test sets are
    never used as training feedback.
-3. Define client EA as `max(site Dice) - min(site Dice)`. Activate fairness
-   only when the confidence-adjusted lower bound exceeds the declared target.
+3. Define the internal controller gap as `max(site Dice) - min(site Dice)`.
+   Activate fairness only when its confidence-adjusted lower bound exceeds the
+   declared target. This controller gap is distinct from the paper-reported EA
+   `max_k |Dice_k - macro_mean_Dice|`.
 4. Give positive fairness coefficients only to sites below the current best
    site. Project a conflicting task direction away from the fairness direction.
 5. Map `penalty_weight=w` to the explicit nominal fairness share `w/(1+w)`.

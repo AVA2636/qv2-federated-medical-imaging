@@ -20,8 +20,9 @@ are prioritized and how utility is protected.
   a capped server aggregation correction blended with FedAvg.
 - The first five rounds are task-only warmup. An early low EA is not a target.
 - Every accepted round stores paired audit metrics and model state. A candidate
-  is rolled back only for confidence-adjusted Overall Dice or Worst-site Dice
-  degradation. EA alone never causes rollback.
+  is rolled back immediately for confidence-adjusted Overall Dice or Worst-site
+  Dice degradation. A persistent negative weighted score can also roll back a
+  candidate after the configured patience.
 - A rejected update resets the progress streak and can reactivate weak-client
   control. Trust shrinks only when an active fairness intervention caused the
   rejected update, not when task-only training failed.
@@ -30,24 +31,19 @@ are prioritized and how utility is protected.
   immediately. Otherwise, normalized Overall Dice, Worst-site Dice, and EA
   changes form a weighted score with weights `0.25`, `0.35`, and `0.40`.
 - A negative weighted score must persist for two audits before triggering a
-  weighted rollback. EA therefore has the largest objective weight, but cannot
-  conceal a meaningful Worst-site Dice loss.
+  weighted rollback. The controller's best-to-worst Dice range therefore has
+  the largest objective weight, but cannot conceal a meaningful Worst-site
+  Dice loss. This internal range is distinct from the paper-reported EA,
+  `max_k |Dice_k - macro_mean_Dice|`.
 - After three consecutive rollbacks, qV1 enters a fixed two-accepted-round
   recovery period. Weighted EA rollback is paused during recovery while the
   Overall/Worst-site Dice safety bands remain active. The maximum rollback
   streak and recovery state are logged for every formal run.
 - Audits use fixed views of client training data and never formal test data.
 
-## Configuration objective
+## Protocol status
 
-Only `penalty_weight` is selected from `{2, 4, 6, 8, 10}`. All q-risk and
-progress parameters are fixed before validation. Across five validation seeds,
-retain candidates satisfying both:
-
-```
-Overall Dice >= 0.98 * best validation Overall Dice
-Worst-site Dice >= 0.98 * best validation Worst-site Dice
-```
-
-Among eligible candidates, select the lowest mean EA. Formal reporting uses
-five fresh runs with the selected configuration and the epoch-30 global model.
+qV1 is retained only because qV2 inherits its controller. It is a development
+ablation, not the primary method. The former validation-selected configuration
+rule is preliminary and is not the current locked formal protocol; see
+`EXPERIMENT_PROTOCOL.md`.

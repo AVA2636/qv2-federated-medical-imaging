@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Fixed five-candidate qV2 protocol for fundus or polyp 5%."""
+"""Reproduce the preliminary validation-selected qV2 protocol.
+
+This runner predates the locked formal protocol in EXPERIMENT_PROTOCOL.md.
+Its outputs are preliminary and must not be reported as flexfair-paper-v1.
+"""
 
 import importlib.util
 import sys
@@ -17,8 +21,8 @@ _SPEC.loader.exec_module(protocol)
 protocol.METHOD = 'qv2'
 protocol.LABEL = 'qv2'
 protocol.EXPERIMENT_IDS = {
-    'fundus': 'qv2_fundus_full_protocol_v1',
-    'polyp5': 'qv2_polyp_stratified_5pct_protocol_v1',
+    'fundus': 'qv2_fundus_full_preliminary_v1',
+    'polyp5': 'qv2_polyp_stratified_5pct_preliminary_v1',
 }
 
 

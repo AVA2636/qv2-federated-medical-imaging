@@ -1,9 +1,9 @@
-"""qV2: qV1 with direct maximum-site-gap control.
+"""qV2: qV1 with signed site-deviation aggregation control.
 
 qV2 keeps qV1's weak-site progress controller, and adds a signed
-site-gap controller. Sites below the macro mean receive a bounded boost;
-sites above it receive a bounded restraint. The audit score also gives the
-maximum site deviation an explicit rollback cost.
+site-deviation controller. Sites below the macro mean receive a bounded boost;
+sites above it receive a bounded restraint. Its rollback score retains qV1's
+confidence-adjusted best-to-worst site-gap term.
 """
 
 from FedMethods.Fairness.Weighted.Public.QV1 import QV1TrainPublic
@@ -18,9 +18,9 @@ class QV2TrainPublic(QV1TrainPublic):
         self.qv2_min_site_factor = float(args.qv2_min_site_factor)
         super().__init__(DataList, FedAvgModel, args)
         self._qv2_gap_coefficients = [0.0] * int(args.site_num)
-        self.args.qv2_variant = 'qv1_signed_max_site_gap_control'
+        self.args.qv2_variant = 'qv1_signed_macro_deviation_control'
         self.args.qv2_objective = (
-            'minimize_max_site_gap_subject_to_overall_and_worst_site_dice'
+            'reduce_signed_macro_deviation_with_overall_and_worst_dice_guards'
         )
 
     def _weighted_rollback_score(self, current, reference):

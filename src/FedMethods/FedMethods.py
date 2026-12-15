@@ -1,32 +1,13 @@
-from FedMethods.Fairness.Weighted.Public.FedAvgOOD_Weighted_Public_REx import *
-from FedMethods.Fairness.Weighted.Public.SPUFlexFair import *
-from FedMethods.Fairness.Weighted.Public.SPUFlexFairV1 import *
-from FedMethods.Fairness.Weighted.Public.SPUFlexFairV2 import *
-from FedMethods.Fairness.Weighted.Public.SPUFlexFairV24 import *
-from FedMethods.Fairness.Weighted.Public.SPUFlexFairV3 import *
-from FedMethods.Fairness.Weighted.Public.SPUFlexFairV4 import *
-from FedMethods.Fairness.Weighted.Public.SPUFlexFairV5 import *
-from FedMethods.Fairness.Weighted.Public.EV1 import *
-from FedMethods.Fairness.Weighted.Public.EV11 import *
-from FedMethods.Fairness.Weighted.Public.EV12 import *
-from FedMethods.Fairness.Weighted.Public.QV1 import *
-from FedMethods.Fairness.Weighted.Public.EV2 import *
-from FedMethods.Fairness.Weighted.Public.EV21 import *
-from FedMethods.Fairness.Weighted.Public.NV import *
-from FedMethods.Fairness.Weighted.Private.FedAvgOOD_Weighted_Private_REx import *
+"""Public methods retained in the qV2 release."""
 
-from FedMethods.Normal.Public.FedAvg import *
-from FedMethods.Normal.Public.FedProx import *
-from FedMethods.Normal.Public.Scaffold import *
-from FedMethods.Normal.Public.FedNova import *
-from FedMethods.Normal.Public.FairMixup import *
-from FedMethods.Normal.Public.FairFed import *
-from FedMethods.Normal.Public.CSAGE import *
-from FedMethods.Normal.Public.FedLWR import *
+from FedMethods.Fairness.Weighted.Public.FedAvgOOD_Weighted_Public_REx import (
+    FedAvgOOD_Weighted_Public_REx,
+)
+from FedMethods.Fairness.Weighted.Public.QV2 import QV2TrainPublic
+from FedMethods.Normal.Public.FedAvg import FedAvgTrainPublic
 
-from FedMethods.Normal.Private.FedAvg import *
-from FedMethods.Normal.Private.FedProx import *
-from FedMethods.Normal.Private.Scaffold import *
-from FedMethods.Normal.Private.FedNova import *
-from FedMethods.Normal.Private.FairMixup import *
-from FedMethods.Normal.Private.FairFed import *
+__all__ = [
+    'FedAvgOOD_Weighted_Public_REx',
+    'FedAvgTrainPublic',
+    'QV2TrainPublic',
+]

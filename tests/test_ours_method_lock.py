@@ -1,4 +1,3 @@
-import importlib.util
 import json
 from pathlib import Path
 
@@ -16,10 +15,8 @@ def test_qv2_is_the_only_locked_primary_method():
     assert set(lock['development_variants']) == {'ev1', 'qv1'}
 
 
-def test_paired_statistics_defaults_to_qv2():
-    path = ROOT / 'scripts' / 'paired_protocol_statistics.py'
-    spec = importlib.util.spec_from_file_location('paired_protocol_statistics', path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    assert module.DEFAULT_OURS_METHOD == 'qv2'
+def test_public_documentation_identifies_qv2_as_ours():
+    readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+    method = (ROOT / 'docs' / 'QV2_METHOD.md').read_text(encoding='utf-8')
+    assert '**qV2 (ours)**' in readme
+    assert 'qV2 is the sole primary method' in method
