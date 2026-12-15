@@ -14,9 +14,7 @@ from FedBasicFunc.Data.DataFundus import FUNDUS_SITES, read_fundus_split, read_i
 
 class FundusTestDataset(Dataset):
     def __init__(self, args, site):
-        self.samples = read_fundus_split(
-            args.test_data_path, site, getattr(args, 'fundus_eval_split', 'test')
-        )
+        self.samples = read_fundus_split(args.test_data_path, site, 'test')
         self.transform = A.Compose([A.Resize(352, 352), A.Normalize(), ToTensorV2()])
 
     def __getitem__(self, index):

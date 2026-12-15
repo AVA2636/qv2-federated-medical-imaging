@@ -58,9 +58,7 @@ def test_published_split_counts_and_no_overlap(tmp_path):
 def test_three_client_datasets_use_full_training_split(tmp_path):
     for site, (train_count, test_count) in EXPECTED.items():
         _make_site(tmp_path, site, train_count, test_count)
-    args = SimpleNamespace(
-        datapath=str(tmp_path), sample_ratio=1.0, sample_seed=0
-    )
+    args = SimpleNamespace(datapath=str(tmp_path), seed=0)
     datasets = [
         DataFundusCHASEDB1(args),
         DataFundusDRIVE(args),
@@ -70,29 +68,3 @@ def test_three_client_datasets_use_full_training_split(tmp_path):
     image, label = datasets[0][0]
     assert tuple(image.shape) == (3, 352, 352)
     assert tuple(label.shape) == (352, 352)
-
-
-def test_fundus_stratified_subsampling_is_deterministic(tmp_path):
-    for site, (train_count, test_count) in EXPECTED.items():
-        _make_site(tmp_path, site, train_count, test_count)
-    args = SimpleNamespace(
-        datapath=str(tmp_path), sample_ratio=0.4, sample_seed=7
-    )
-    first = [
-        DataFundusCHASEDB1(args), DataFundusDRIVE(args),
-        DataFundusSTARE(args),
-    ]
-    second = [
-        DataFundusCHASEDB1(args), DataFundusDRIVE(args),
-        DataFundusSTARE(args),
-    ]
-    assert [len(dataset) for dataset in first] == [8, 8, 6]
-    assert [dataset.samples for dataset in first] == [
-        dataset.samples for dataset in second
-    ]
-    assert all(
-        set(dataset.samples).issubset(
-            set(read_fundus_split(tmp_path, dataset.site, 'train'))
-        )
-        for dataset in first
-    )

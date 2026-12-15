@@ -1,4 +1,4 @@
-"""QV2Optimization: fairness-first qV2 fairness controller for full or stratified fundus data."""
+"""qV2 optimization controller for the three verified experiment settings."""
 
 import math
 
@@ -79,8 +79,8 @@ class QV2Optimization(QV2TrainingEngine):
         penalty = variance_penalty + self.qv2_opt_worst_weight * smooth_worst
         raw_gradient = torch.autograd.grad(penalty, probe_losses)[0].detach()
 
-        # AFL-inspired weak-site priority: improve high-risk sites without
-        # deliberately increasing risk at already strong sites.
+        # Prioritize high-risk weak sites without deliberately increasing
+        # risk at already strong sites.
         fairness_gradient = raw_gradient.clamp_min(0.0)
         point_gap = float(deviations.detach().abs().max().cpu())
         upper = self.qv2_opt_ea_target + self.qv2_opt_ea_hysteresis

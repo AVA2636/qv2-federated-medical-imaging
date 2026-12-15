@@ -12,16 +12,10 @@ from torch.utils.data import Dataset, DataLoader
 import csv
 import random
 
-from FedBasicFunc.Data.SmallSample import deterministic_subsample
-
-
 class DataKVA(Dataset):
     def __init__(self, args):
         self.args = args
-        all_samples = os.listdir(args.datapath+'Public_5/train/image/site_KVA')
-        self.samples = deterministic_subsample(
-            all_samples, args.sample_ratio, args.sample_seed, site_offset=10000
-        )
+        self.samples = sorted(os.listdir(args.datapath+'Public_5/train/image/site_KVA'))
         self.transform = A.Compose([
             A.Normalize(),
             A.Resize(352, 352),
@@ -29,7 +23,7 @@ class DataKVA(Dataset):
             A.VerticalFlip(p=0.5),
             A.RandomRotate90(p=0.5),
             ToTensorV2()
-        ], seed=int(getattr(args, 'seed', args.sample_seed)) + 10000)
+        ], seed=int(args.seed) + 10000)
         self.color_dict = []
         with open(self.args.datapath+'Public_5/train/train_mean_std.csv', 'r') as file:
             reader = csv.reader(file)

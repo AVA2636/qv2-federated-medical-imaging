@@ -32,11 +32,6 @@ def build_parser():
     parser.add_argument(
         '--public_dataset', choices=tuple(SITE_COUNTS), default='polyp'
     )
-    parser.add_argument('--cvc', type=int, choices=(0, 1), default=1)
-    parser.add_argument('--kva', type=int, choices=(0, 1), default=1)
-    parser.add_argument('--fundus_train_only', type=int, choices=(0, 1), default=0)
-    parser.add_argument('--fundus_eval_split', choices=('test', 'val'), default='test')
-    parser.add_argument('--polyp_natural_small_protocol', type=int, choices=(0, 1), default=0)
     parser.add_argument('--isic_test_batch_size', type=int, default=1)
     parser.add_argument('--isic_test_workers', type=int, default=0)
 
@@ -61,8 +56,6 @@ def build_parser():
     parser.add_argument('--max_steps_per_epoch', type=int, default=0)
 
     parser.add_argument('--seed', type=int, default=0)
-    parser.add_argument('--sample_ratio', type=float, default=1.0)
-    parser.add_argument('--sample_seed', type=int, default=None)
     parser.add_argument('--deterministic_training', type=int, choices=(0, 1), default=0)
 
     parser.add_argument('--penalty_weight', type=float, default=1.0)
@@ -136,16 +129,12 @@ def validate(parser, args):
     for option, value in positive.items():
         if value <= 0:
             parser.error(f'{option} must be positive')
-    if not 0 < args.sample_ratio <= 1:
-        parser.error('--sample_ratio must be in (0, 1]')
     if args.penalty_weight < 0 or args.qv2_gap_gain < 0 or args.qv2_gap_weight < 0:
         parser.error('fairness weights cannot be negative')
     if not 0 < args.qv2_min_site_factor <= 1:
         parser.error('--qv2_min_site_factor must be in (0, 1]')
     if not 0 <= args.qv2_audit_trust_min <= args.qv2_audit_trust_initial <= args.qv2_audit_trust_max <= 1:
         parser.error('QV2Audit trust values must satisfy 0 <= min <= initial <= max <= 1')
-    if args.public_dataset == 'polyp' and not (args.cvc or args.kva):
-        parser.error('at least one polyp client must be enabled')
 
 
 def configure(args):
@@ -153,12 +142,7 @@ def configure(args):
     args.test_data_path = str(
         Path(args.test_data_path or args.datapath).resolve()
     ) + os.sep
-    args.sample_seed = args.seed if args.sample_seed is None else args.sample_seed
     args.site_num = SITE_COUNTS[args.public_dataset]
-    if args.public_dataset == 'polyp':
-        args.site_num = int(bool(args.cvc)) + int(bool(args.kva))
-    args.cvc = bool(args.cvc)
-    args.kva = bool(args.kva)
     args.nesterov = bool(args.nesterov)
     args.is_same_initial = bool(args.is_same_initial)
     args.alg = 'qv2'

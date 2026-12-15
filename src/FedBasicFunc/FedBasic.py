@@ -17,14 +17,6 @@ class Train:
 
     def __init__(self, args):
         data_list = list(PUBLIC_DATASETS[args.public_dataset])
-        if args.public_dataset == 'polyp':
-            data_list = [
-                dataset for enabled, dataset in (
-                    (args.cvc, DataCVC),
-                    (args.kva, DataKVA),
-                ) if enabled
-            ]
-
         self.alg = QV2Trainer(data_list, SegmentationModel, args)
 
     def train(self):

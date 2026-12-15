@@ -10,8 +10,5 @@
     "fundus",
     "polyp_5_percent",
     "isic_5_percent"
-  ],
-  "not_completed": [
-    "polyp_1_percent_qv2_formal"
   ]
 }

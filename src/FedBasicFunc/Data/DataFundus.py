@@ -6,9 +6,6 @@ import numpy as np
 from albumentations.pytorch import ToTensorV2
 from torch.utils.data import Dataset
 
-from FedBasicFunc.Data.SmallSample import deterministic_subsample
-
-
 FUNDUS_SITES = ('CHASEDB1', 'DRIVE', 'STARE')
 
 
@@ -22,7 +19,7 @@ def read_fundus_split(root, site, split):
     """Read one site split and resolve entries relative to the site folder."""
     root = Path(root)
     site_root = root / site
-    split_files = [site_root / f'{"train" if split == "train_only" else split}.txt']
+    split_files = [site_root / f'{split}.txt']
     if split == 'train':
         # The preserved validation copy separates the paper's training set into
         # train/val. Both belong to training for the published 21/20/15 split.
@@ -49,13 +46,8 @@ class FundusTrainDataset(Dataset):
 
     def __init__(self, args):
         self.args = args
-        split = 'train_only' if getattr(args, 'fundus_train_only', 0) else 'train'
-        all_samples = read_fundus_split(args.datapath, self.site, split)
+        self.samples = read_fundus_split(args.datapath, self.site, 'train')
         site_offset = FUNDUS_SITES.index(self.site) * 10000
-        self.samples = deterministic_subsample(
-            all_samples, float(args.sample_ratio), int(args.sample_seed),
-            site_offset=site_offset,
-        )
         self.transform = A.Compose([
             A.Normalize(),
             A.Resize(352, 352),
@@ -63,7 +55,7 @@ class FundusTrainDataset(Dataset):
             A.VerticalFlip(p=0.5),
             A.RandomRotate90(p=0.5),
             ToTensorV2(),
-        ], seed=int(getattr(args, 'seed', args.sample_seed)) + site_offset)
+        ], seed=int(args.seed) + site_offset)
 
     def __getitem__(self, index):
         image_path, label_path = self.samples[index]

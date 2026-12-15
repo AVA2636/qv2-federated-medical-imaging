@@ -61,6 +61,11 @@ class QV2Tests(unittest.TestCase):
 
         self.assertEqual(args.method, 'qv2')
         self.assertEqual(args.alg, 'qv2')
+        dataset_action = next(
+            action for action in build_parser()._actions
+            if action.dest == 'public_dataset'
+        )
+        self.assertEqual(tuple(dataset_action.choices), ('polyp', 'fundus', 'isic'))
 
 
 if __name__ == '__main__':

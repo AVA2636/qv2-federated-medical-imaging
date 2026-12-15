@@ -353,7 +353,7 @@ class QV2TrainingEngine(object):
             
             com_counter += 1
 
-        # Compare all formal methods after the same number of local updates.
+        # Synchronize after the configured number of local updates.
         # V2 also audits this final synchronization; plain qV2 fairness controller only needs
         # the normal aggregation and shared test evaluation.
         if self._requires_final_sync():
