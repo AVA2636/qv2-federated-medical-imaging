@@ -8,9 +8,8 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-def test_qv2_protocol_isolated_from_qv1():
-    assert MODULE.protocol.METHOD == 'qv2'
-    assert MODULE.protocol.LABEL == 'qv2'
-    assert MODULE.protocol.EXPERIMENT_IDS['fundus'].startswith('qv2_')
-    assert MODULE.protocol.EXPERIMENT_IDS['polyp5'].startswith('qv2_')
-
+def test_qv2_protocol_contains_only_verified_datasets():
+    assert set(MODULE.RUNS) == {'fundus', 'polyp5', 'isic5'}
+    assert MODULE.RUNS['polyp5'].sample_design == 'fixed_stratified_5_percent'
+    assert MODULE.RUNS['isic5'].sample_design == 'fixed_stratified_5_percent_non_iid'
+    assert MODULE.RUNS['fundus'].sample_design == 'natural_small_full_training'

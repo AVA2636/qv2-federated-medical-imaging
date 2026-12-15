@@ -7,20 +7,6 @@ from FedBasicFunc.Data.DataFundus import (
     DataFundusDRIVE,
     DataFundusSTARE,
 )
-from FedBasicFunc.Data.DataCervical import (
-    DataCervicalA,
-    DataCervicalB,
-    DataCervicalC,
-    DataCervicalD,
-)
-from FedBasicFunc.Data.DataProstate import (
-    DataProstateBIDMC,
-    DataProstateBMC,
-    DataProstateHK,
-    DataProstateI2CVB,
-    DataProstateRUNMC,
-    DataProstateUCL,
-)
 from FedBasicFunc.Data.DataISIC import DataISICA, DataISICB, DataISICC, DataISICD
 
 __all__ = [name for name in globals() if name.startswith('Data')]

@@ -29,8 +29,8 @@ def set_batchnorm_tracking(model, enabled):
             module.track_running_stats = enabled
 
 
-class FedAvgOOD_Weighted_Public_REx(object):
-    def __init__(self, DataList, FedAvgModel, args):
+class QV2TrainingEngine(object):
+    def __init__(self, DataList, SegmentationModel, args):
         ## dataset
         self.args = args
         self.DataList = list(DataList)
@@ -51,7 +51,7 @@ class FedAvgOOD_Weighted_Public_REx(object):
         self.total_batch_size = sum(self.set_batch_size)
 
         ## GLOBAL model
-        self.global_model = FedAvgModel(args)
+        self.global_model = SegmentationModel(args)
         self.global_model.train(True)
         self.global_model.cuda()
 
@@ -59,7 +59,7 @@ class FedAvgOOD_Weighted_Public_REx(object):
         ## SUB model
         self.sub_model_list = []
         for site in range(args.site_num):
-            self.sub_model_list.append(FedAvgModel(args))
+            self.sub_model_list.append(SegmentationModel(args))
             self.sub_model_list[site].train(True)
             self.sub_model_list[site].cuda()
 
@@ -116,7 +116,7 @@ class FedAvgOOD_Weighted_Public_REx(object):
                 sub_net_size = 0
                 for model_index in range(self.args.site_num):
                     sub_net_size += sys.getsizeof(self.sub_model_list[model_index].state_dict())
-                print("*** FedAvg Execute ***")
+                print("*** qV2 aggregation execute ***")
                 aggregation_start_time = time.process_time()
                 global_para = self._sync_global_models(
                     dataset_size, dataset_total_size, com_counter
@@ -130,7 +130,7 @@ class FedAvgOOD_Weighted_Public_REx(object):
                     else epoch
                 )
                 self._evaluate_global_model(evaluation_epoch)
-                print("*** FedAvg Complete ***")
+                print("*** qV2 aggregation complete ***")
 
             dataloader_iterator_list = []
             StopIteration_mark = []
@@ -347,39 +347,36 @@ class FedAvgOOD_Weighted_Public_REx(object):
                     if not os.path.exists(cur_path):
                         os.makedirs(cur_path)
                     # torch.save(self.sub_model_list[loader_model_index].state_dict(),
-                    #            self.args.savepath + '/FedAvg_OOD/' + self.local_time + '/model/Client' + str(
+                    #            self.args.savepath + '/qv2/' + self.local_time + '/model/Client' + str(
                     #                loader_model_index + 1) + '/model-epoch=' + str(epoch + 1))
 
             
             com_counter += 1
 
         # Compare all formal methods after the same number of local updates.
-        # V2 also audits this final synchronization; plain FlexFair only needs
+        # V2 also audits this final synchronization; plain qV2 fairness controller only needs
         # the normal aggregation and shared test evaluation.
         if self._requires_final_sync():
-            print("*** Final FedAvg Execute ***")
+            print("*** Final qV2 aggregation execute ***")
             self._sync_global_models(
                 dataset_size, dataset_total_size, com_counter
             )
             self._evaluate_global_model(self.args.epoch - 1)
-            print("*** Final FedAvg Complete ***")
+            print("*** Final qV2 aggregation complete ***")
 
         log_file = open(self.args.savepath + self.local_time + '/args.txt', "w")
         for arg in vars(self.args):
             log_file.write(str(arg) + ':' + str(getattr(self.args, arg)) + '\n')
         for site in range(self.args.site_num):
-            print("[FedAvg+OOD] SITE[" + str(site) + "]\tDICE: " + str(self.max_dice_test[site]))
-            log_file.write("[FedAvg+OOD] SITE[" + str(site) + "]\tDICE: " + str(self.max_dice_test[site]))
+            print("[qV2] SITE[" + str(site) + "]\tDICE: " + str(self.max_dice_test[site]))
+            log_file.write("[qV2] SITE[" + str(site) + "]\tDICE: " + str(self.max_dice_test[site]))
             for ret_index in range(len(self.ret_0_list)):
                 log_file.write("[ret_0]Epoch:" + str(ret_index +1) + "\t" + str(self.ret_0_list[ret_index]))
                 log_file.write("[ret_1]Epoch:" + str(ret_index + 1) + "\t" + str(self.ret_1_list[ret_index]))
         log_file.close()
 
     def _requires_final_sync(self):
-        return (
-            hasattr(self, '_after_global_sync')
-            or getattr(self.args, 'method', None) == 'flexfair'
-        )
+        return True
 
     def _sync_global_models(self, dataset_size, dataset_total_size, audit_round):
         global_para = self._aggregate_global(
@@ -425,3 +422,4 @@ class FedAvgOOD_Weighted_Public_REx(object):
                 contribution = value * weights[model_index]
                 aggregated[key] = contribution if model_index == 0 else aggregated[key] + contribution
         return aggregated
+

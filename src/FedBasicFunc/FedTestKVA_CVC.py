@@ -1,7 +1,14 @@
+import csv
+
 from FedBasicFunc.Data.FedData import *
 from FedBasicFunc.FedTestData import *
 
 sites = ['CVC-300', 'CVC-ClinicDB', 'CVC-ColonDB', 'ETIS-LaribPolypDB', 'Kvasir']
+
+
+def _safe_mean(values):
+    """Return NaN for an absent subgroup without emitting runtime warnings."""
+    return float(np.mean(values)) if values else float('nan')
 
 
 class FedTestDataKVA_CVC(Dataset):
@@ -108,8 +115,8 @@ class FedTestMixed(object):
                 continue
             pred_CVC.append(res)
                 
-        mean_dice_KVA = np.mean(pred_KVA)
-        mean_dice_CVC = np.mean(pred_CVC)
+        mean_dice_KVA = _safe_mean(pred_KVA)
+        mean_dice_CVC = _safe_mean(pred_CVC)
         self.model.train(True)
         return mean_dice_KVA, mean_dice_CVC
 
@@ -184,24 +191,16 @@ def calculateDP_PUBLIC(args, cur_model_path, cur_epoch):
             pred_Aeq1_CVC.append(res)
 
 
-    return [np.mean(pred), np.mean(pred_CVC), np.mean(pred_KVA), np.mean(pred_Aeq0), np.mean(pred_Aeq1)],\
-           [np.mean(pred_Aeq0_CVC), np.mean(pred_Aeq1_CVC), np.mean(pred_Aeq0_KVA), np.mean(pred_Aeq1_KVA)]
+    return [_safe_mean(pred), _safe_mean(pred_CVC), _safe_mean(pred_KVA),
+            _safe_mean(pred_Aeq0), _safe_mean(pred_Aeq1)], \
+           [_safe_mean(pred_Aeq0_CVC), _safe_mean(pred_Aeq1_CVC),
+            _safe_mean(pred_Aeq0_KVA), _safe_mean(pred_Aeq1_KVA)]
 
 
 def RunFedTestKVA_CVC(TrainingModel, args, cur_model_path, cur_epoch):
     if getattr(args, 'public_dataset', 'polyp') == 'fundus':
         from FedBasicFunc.FedTestFundus import RunFedTestFundus
         return RunFedTestFundus(TrainingModel, args, cur_model_path, cur_epoch)
-    if getattr(args, 'public_dataset', 'polyp') == 'cervical':
-        from FedBasicFunc.FedTestCervical import RunFedTestCervical
-        return RunFedTestCervical(
-            TrainingModel, args, cur_model_path, cur_epoch
-        )
-    if getattr(args, 'public_dataset', 'polyp') == 'prostate':
-        from FedBasicFunc.FedTestProstate import RunFedTestProstate
-        return RunFedTestProstate(
-            TrainingModel, args, cur_model_path, cur_epoch
-        )
     if getattr(args, 'public_dataset', 'polyp') == 'isic':
         from FedBasicFunc.FedTestISIC import RunFedTestISIC
         return RunFedTestISIC(

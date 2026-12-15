@@ -1,106 +1,47 @@
-# qV2: Fair Federated Medical Image Segmentation
+# qV2：小样本联邦医学图像分割
 
-This repository contains the locked **qV2 (ours)** implementation for public
-medical-image segmentation datasets. It intentionally keeps only qV2, its
-inheritance chain, and the two comparison methods needed to interpret it:
-FedAvg and FlexFair/REx.
+本仓库只包含 qV2。训练入口没有方法选择开关，也不包含其他算法的实现、名称或运行入口。
 
-## What qV2 actually does
+## 核心思想
 
-qV2 starts from ordinary FedAvg sample-volume weights. When a training-data
-audit finds credible site disparity, it adds two bounded corrections:
+qV2 是“弱客户端优先、停滞感知、可靠性门控、性能安全”的聚合方法。每轮先用聚合后的全局模型在各客户端固定训练视图上审计站点 Dice，识别低于站点宏平均水平的弱客户端；再结合 Dice 风险、相对落后程度和近期改善速度，重点帮助落后且改善停滞的客户端。qV2 同时使用有符号站点偏差：弱客户端获得有界提升，明显领先的客户端只在服务器聚合中受到有界约束，其本地训练不会被压低。调整后的权重经过下限、归一化、单客户端权重上限以及可靠性与信任强度混合。候选全局模型若使 Overall Dice 或 Worst-site Dice 超出容差，则回滚并降低后续干预强度。
 
-1. qV1 weak-site control increases attention to below-mean sites whose Dice
-   risk remains high or whose improvement has stalled.
-2. qV2 signed gap control boosts below-macro-mean sites and restrains
-   above-macro-mean sites in proportion to their deviation from the macro
-   mean.
+更完整的公式、指标区别和流程见 [qV2 方法说明](docs/QV2_METHOD.md)。
 
-The corrected weights are normalized, capped, and blended with FedAvg. The
-inherited EV11/qV1 controller audits fixed views of client training data and
-rolls back synchronized updates that violate confidence-adjusted Overall Dice
-or Worst-site Dice safety bands.
+## 已核对的数据集范围
 
-The design is motivated by small-sample instability, but qV2 does **not**
-contain a direct sample-size switch or a guarantee that fewer samples always
-produce a larger gain. Small-sample superiority is an experimental claim that
-must be validated with the locked protocol.
+代码和文档只保留三种服务器已实际运行 qV2 的设置：
 
-The implementation chain is:
+- 眼底血管：天然小样本数据集，使用全量训练划分。
+- 息肉：固定的 5% 分层小样本划分。
+- ISIC 2018：固定的 5% 分层、四客户端合成非 IID 小样本划分。
 
-```text
-QV2TrainPublic
-  -> QV1TrainPublic
-  -> EV11TrainPublic
-  -> EV1TrainPublic
-  -> FedAvgOOD_Weighted_Public_REx
-```
+这三种设置均已在服务器结果目录中核对到 qV2 的五种子汇总记录。
 
-See [docs/QV2_METHOD.md](docs/QV2_METHOD.md) for the equations and controller
-logic. The primary-method designation is locked in
-[docs/QV2_PRIMARY_METHOD_LOCK.md](docs/QV2_PRIMARY_METHOD_LOCK.md).
+息肉 1% 的 qV2 正式实验没有完成记录，不属于本仓库的已完成实验。
 
-## Supported methods and datasets
-
-- Methods: `fedavg`, `flexfair`, `qv2`
-- Datasets: `polyp`, `fundus`, `cervical`, `prostate`, `isic`
-
-No datasets, checkpoints, logs, experiment outputs, credentials, or private
-medical data are stored in this repository.
-
-## Installation
-
-Python 3.10 or 3.11 is recommended. Install a PyTorch build compatible with
-the server CUDA driver, then install the remaining dependencies:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-## Run a 1% stratified polyp experiment
-
-The data root is supplied explicitly; there is no server-specific hard-coded
-path. The same command shape applies to all three comparable methods.
+## 运行
 
 ```bash
 python src/FedPublicTrain.py \
-  --datapath /path/to/polyp/ \
-  --test_data_path /path/to/polyp/ \
+  --datapath /path/to/fixed/training/split/ \
+  --test_data_path /path/to/fixed/test/set/ \
   --public_dataset polyp \
-  --method qv2 \
-  --sample_ratio 0.01 \
-  --sample_seed 0 \
+  --penalty_weight 5 \
   --seed 0 \
   --epoch 30 \
   --target_GPU 0 \
-  --run_output_root ./output/polyp_1pct
+  --run_output_root ./output/polyp5
 ```
 
-Replace `qv2` with `fedavg` or `flexfair` for a controlled comparison. FedAvg
-still uses standard sample-volume aggregation weights; “no fairness weight”
-does not mean “no aggregation weights.”
+`--sample_ratio` 只对当前目录内的数据做确定性子采样，不能代替正式的 5% 分层划分。正式实验必须直接传入服务器上固定好的划分目录。
 
-## Protocol status
+## 数据与结果边界
 
-`EXPERIMENT_PROTOCOL.md` is the current locked formal reporting protocol. It
-requires every pre-registered configuration and five seeds; it does not permit
-selecting one configuration after test inspection.
+仓库不包含医学图像、模型权重、服务器日志、实验输出、凭据或私有路径。实验完成状态以服务器参数文件、结果文件和固定划分目录为准。
 
-`scripts/run_qv2_protocol.py` is retained only to reproduce the earlier
-validation-selected preliminary protocol. Its outputs must not be mixed into
-formal `flexfair-paper-v1` tables.
-
-## Tests
+## 测试
 
 ```bash
 python -m pytest -q
 ```
-
-The archive branch `archive/full-research-snapshot-20261215` preserves the
-complete historical research tree that existed before this focused release.
-
-## License
-
-No open-source license has been granted yet. Public visibility alone does not
-grant permission to reuse or redistribute the code; add an explicit license
-before external release if reuse is intended.

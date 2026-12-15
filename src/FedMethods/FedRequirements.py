@@ -1,4 +1,4 @@
-"""Shared dependencies for the public FedAvg, FlexFair, and qV2 trainers."""
+"""Shared dependencies for qV2 training."""
 
 import csv
 import datetime

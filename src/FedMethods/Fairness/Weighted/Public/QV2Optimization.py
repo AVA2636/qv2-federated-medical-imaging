@@ -1,62 +1,62 @@
-"""EV1: fairness-first FlexFair for full or stratified fundus data."""
+"""QV2Optimization: fairness-first qV2 fairness controller for full or stratified fundus data."""
 
 import math
 
 import torch
 
-from FedMethods.Fairness.Weighted.Public.FedAvgOOD_Weighted_Public_REx import (
-    FedAvgOOD_Weighted_Public_REx,
+from FedMethods.Fairness.Weighted.Public.QV2TrainingEngine import (
+    QV2TrainingEngine,
 )
 
 
-class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
-    """Use one-sided FlexFair gradients with worst-site-aware aggregation."""
+class QV2Optimization(QV2TrainingEngine):
+    """Use one-sided qV2 fairness controller gradients with worst-site-aware aggregation."""
 
-    def __init__(self, DataList, FedAvgModel, args):
-        self.ev1_ea_target = float(args.ev1_ea_target)
-        self.ev1_ea_hysteresis = float(args.ev1_ea_hysteresis)
-        self.ev1_warmup = int(args.ev1_warmup)
-        self.ev1_worst_weight = float(args.ev1_worst_weight)
-        self.ev1_temperature = float(args.ev1_temperature)
-        self.ev1_secondary_task_ratio = float(
-            args.ev1_secondary_task_ratio
+    def __init__(self, DataList, SegmentationModel, args):
+        self.qv2_opt_ea_target = float(args.qv2_opt_ea_target)
+        self.qv2_opt_ea_hysteresis = float(args.qv2_opt_ea_hysteresis)
+        self.qv2_opt_warmup = int(args.qv2_opt_warmup)
+        self.qv2_opt_worst_weight = float(args.qv2_opt_worst_weight)
+        self.qv2_opt_temperature = float(args.qv2_opt_temperature)
+        self.qv2_opt_secondary_task_ratio = float(
+            args.qv2_opt_secondary_task_ratio
         )
-        self.ev1_aggregation_beta = float(args.ev1_aggregation_beta)
-        self.ev1_aggregation_temperature = float(
-            args.ev1_aggregation_temperature
+        self.qv2_opt_aggregation_beta = float(args.qv2_opt_aggregation_beta)
+        self.qv2_opt_aggregation_temperature = float(
+            args.qv2_opt_aggregation_temperature
         )
-        self.ev1_max_client_weight = float(args.ev1_max_client_weight)
-        self.ev1_aggregation_warmup = int(args.ev1_aggregation_warmup)
-        self.ev1_ema_decay = float(args.ev1_ema_decay)
-        self.ev1_grad_clip = float(args.ev1_grad_clip)
-        self.ev1_eps = float(args.ev1_eps)
-        self._ev1_fairness_active = False
-        self._ev1_risk_ema = [None] * int(args.site_num)
-        self._ev1_aggregation_round = 0
-        self.last_ev1_stats = {}
-        super().__init__(DataList, FedAvgModel, args)
-        self.args.ev1_variant = (
-            'flexfair_variance_worst_site_lexicographic_risk_reweighting'
+        self.qv2_opt_max_client_weight = float(args.qv2_opt_max_client_weight)
+        self.qv2_opt_aggregation_warmup = int(args.qv2_opt_aggregation_warmup)
+        self.qv2_opt_ema_decay = float(args.qv2_opt_ema_decay)
+        self.qv2_opt_grad_clip = float(args.qv2_opt_grad_clip)
+        self.qv2_opt_eps = float(args.qv2_opt_eps)
+        self._qv2_opt_fairness_active = False
+        self._qv2_opt_risk_ema = [None] * int(args.site_num)
+        self._qv2_opt_aggregation_round = 0
+        self.last_qv2_opt_stats = {}
+        super().__init__(DataList, SegmentationModel, args)
+        self.args.qv2_opt_variant = (
+            'qv2_controller_variance_worst_site_lexicographic_risk_reweighting'
         )
-        self.args.ev1_final_sync = True
+        self.args.qv2_opt_final_sync = True
 
     def _requires_final_sync(self):
         """Evaluate the global model after all requested local epochs."""
         return True
 
     def _fairness_risk(self, loss_ce, loss_dice):
-        # FlexFair explicitly uses Dice loss for segmentation fairness.
+        # qV2 fairness controller explicitly uses Dice loss for segmentation fairness.
         return loss_dice
 
     def _fairness_weight(self, epoch):
         return float(self.args.penalty_weight)
 
     def _update_risk_ema(self, risks):
-        decay = self.ev1_ema_decay
+        decay = self.qv2_opt_ema_decay
         for index, value in enumerate(risks):
             value = float(value)
-            previous = self._ev1_risk_ema[index]
-            self._ev1_risk_ema[index] = (
+            previous = self._qv2_opt_risk_ema[index]
+            self._qv2_opt_risk_ema[index] = (
                 value if previous is None
                 else decay * previous + (1.0 - decay) * value
             )
@@ -66,44 +66,44 @@ class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
         if not full_batch:
             return probe_losses.new_zeros(()), torch.zeros_like(probe_losses)
 
-        weights = sample_counts / sample_counts.sum().clamp_min(self.ev1_eps)
+        weights = sample_counts / sample_counts.sum().clamp_min(self.qv2_opt_eps)
         mean_risk = (weights * probe_losses).sum()
         deviations = probe_losses - mean_risk
 
-        # Equation (9) of FlexFair remains the main objective.
+        # Equation (9) of qV2 fairness controller remains the main objective.
         variance_penalty = deviations.pow(2).sum()
-        temperature = max(self.ev1_temperature, self.ev1_eps)
+        temperature = max(self.qv2_opt_temperature, self.qv2_opt_eps)
         smooth_worst = temperature * torch.logsumexp(
             deviations / temperature, dim=0
         )
-        penalty = variance_penalty + self.ev1_worst_weight * smooth_worst
+        penalty = variance_penalty + self.qv2_opt_worst_weight * smooth_worst
         raw_gradient = torch.autograd.grad(penalty, probe_losses)[0].detach()
 
         # AFL-inspired weak-site priority: improve high-risk sites without
         # deliberately increasing risk at already strong sites.
         fairness_gradient = raw_gradient.clamp_min(0.0)
         point_gap = float(deviations.detach().abs().max().cpu())
-        upper = self.ev1_ea_target + self.ev1_ea_hysteresis
-        lower = max(0.0, self.ev1_ea_target - self.ev1_ea_hysteresis)
-        if epoch < self.ev1_warmup:
-            self._ev1_fairness_active = False
-        elif self._ev1_fairness_active:
-            self._ev1_fairness_active = point_gap > lower
+        upper = self.qv2_opt_ea_target + self.qv2_opt_ea_hysteresis
+        lower = max(0.0, self.qv2_opt_ea_target - self.qv2_opt_ea_hysteresis)
+        if epoch < self.qv2_opt_warmup:
+            self._qv2_opt_fairness_active = False
+        elif self._qv2_opt_fairness_active:
+            self._qv2_opt_fairness_active = point_gap > lower
         else:
-            self._ev1_fairness_active = point_gap > upper
-        if not self._ev1_fairness_active:
+            self._qv2_opt_fairness_active = point_gap > upper
+        if not self._qv2_opt_fairness_active:
             fairness_gradient = torch.zeros_like(fairness_gradient)
 
         self._update_risk_ema(probe_losses.detach().cpu().tolist())
         weakest = int(torch.argmax(probe_losses.detach()).cpu())
-        self.last_ev1_stats.update({
-            'fairness_active': self._ev1_fairness_active,
+        self.last_qv2_opt_stats.update({
+            'fairness_active': self._qv2_opt_fairness_active,
             'site_dice_risks': probe_losses.detach().cpu().tolist(),
             'weighted_mean_risk': float(mean_risk.detach().cpu()),
             'risk_gap': point_gap,
-            'risk_gap_target': self.ev1_ea_target,
+            'risk_gap_target': self.qv2_opt_ea_target,
             'weakest_site': weakest,
-            'flexfair_variance': float(variance_penalty.detach().cpu()),
+            'qv2_controller_variance': float(variance_penalty.detach().cpu()),
             'smooth_worst_risk': float(smooth_worst.detach().cpu()),
             'one_sided_coefficients': fairness_gradient.cpu().tolist(),
             'audit_scope': 'client_training_batches_no_test_feedback',
@@ -155,11 +155,11 @@ class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
         projected = False
 
         if (
-                not self._ev1_fairness_active
-                or fair_norm <= self.ev1_eps):
+                not self._qv2_opt_fairness_active
+                or fair_norm <= self.qv2_opt_eps):
             combined = task_grads
             fairness_ratio = 0.0
-        elif task_norm <= self.ev1_eps:
+        elif task_norm <= self.qv2_opt_eps:
             combined = fair_grads
             fairness_ratio = 1.0
         else:
@@ -169,13 +169,13 @@ class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
             primary_norm = self._dot(primary, primary)
             inner = self._dot(task_grads, primary)
             secondary = task_grads
-            if inner < 0.0 and primary_norm > self.ev1_eps:
+            if inner < 0.0 and primary_norm > self.qv2_opt_eps:
                 secondary = self._add(
                     task_grads, primary, -inner / primary_norm
                 )
                 projected = True
             combined = self._add(
-                primary, secondary, self.ev1_secondary_task_ratio
+                primary, secondary, self.qv2_opt_secondary_task_ratio
             )
             fairness_ratio = 1.0
 
@@ -183,7 +183,7 @@ class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
             parameter.grad = (
                 None if gradient is None else gradient.detach().clone()
             )
-        torch.nn.utils.clip_grad_norm_(parameters, self.ev1_grad_clip)
+        torch.nn.utils.clip_grad_norm_(parameters, self.qv2_opt_grad_clip)
         finite = all(
             parameter.grad is None or torch.isfinite(parameter.grad).all()
             for parameter in parameters
@@ -192,10 +192,10 @@ class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
             optimizer.step()
         else:
             optimizer.zero_grad()
-        self.last_ev1_stats.setdefault(
+        self.last_qv2_opt_stats.setdefault(
             'task_projected', [False] * len(self.sub_model_list)
         )[site_index] = projected
-        self.last_ev1_stats.setdefault(
+        self.last_qv2_opt_stats.setdefault(
             'fairness_primary_ratio', [0.0] * len(self.sub_model_list)
         )[site_index] = fairness_ratio
 
@@ -227,32 +227,32 @@ class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
         return [weight / total for weight in weights]
 
     def _aggregation_weights(self, dataset_size):
-        fedavg = [size / sum(dataset_size) for size in dataset_size]
-        if any(value is None for value in self._ev1_risk_ema):
-            return fedavg
+        base_weights = [size / sum(dataset_size) for size in dataset_size]
+        if any(value is None for value in self._qv2_opt_risk_ema):
+            return base_weights
         center = sum(
             weight * risk for weight, risk in zip(
-                fedavg, self._ev1_risk_ema
+                base_weights, self._qv2_opt_risk_ema
             )
         )
         temperature = max(
-            self.ev1_aggregation_temperature, self.ev1_eps
+            self.qv2_opt_aggregation_temperature, self.qv2_opt_eps
         )
         scores = [
             min(2.0, max(0.0, (risk - center) / temperature))
-            for risk in self._ev1_risk_ema
+            for risk in self._qv2_opt_risk_ema
         ]
         raw = [
-            weight * math.exp(self.ev1_aggregation_beta * score)
-            for weight, score in zip(fedavg, scores)
+            weight * math.exp(self.qv2_opt_aggregation_beta * score)
+            for weight, score in zip(base_weights, scores)
         ]
         return self._normalize_capped(
-            raw, self.ev1_max_client_weight, self.ev1_eps
+            raw, self.qv2_opt_max_client_weight, self.qv2_opt_eps
         )
 
     def _aggregate_global(self, global_para, dataset_size, dataset_total_size):
-        self._ev1_aggregation_round += 1
-        if self._ev1_aggregation_round <= self.ev1_aggregation_warmup:
+        self._qv2_opt_aggregation_round += 1
+        if self._qv2_opt_aggregation_round <= self.qv2_opt_aggregation_warmup:
             weights = [size / dataset_total_size for size in dataset_size]
         else:
             weights = self._aggregation_weights(dataset_size)
@@ -269,9 +269,10 @@ class EV1TrainPublic(FedAvgOOD_Weighted_Public_REx):
                     weight * model.state_dict()[key]
                     for weight, model in zip(weights, self.sub_model_list)
                 )
-        self.last_ev1_stats.update({
-            'aggregation_round': self._ev1_aggregation_round,
+        self.last_qv2_opt_stats.update({
+            'aggregation_round': self._qv2_opt_aggregation_round,
             'aggregation_weights': weights,
         })
-        print('[EV1] ' + str(self.last_ev1_stats))
+        print('[QV2Optimization] ' + str(self.last_qv2_opt_stats))
         return aggregated
+

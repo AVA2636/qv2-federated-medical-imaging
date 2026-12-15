@@ -7,9 +7,9 @@ from res2net import Res2Net50, weight_init
 from pvtv2 import *
 
 
-class FedAvgModel(nn.Module):
+class SegmentationModel(nn.Module):
     def __init__(self, args):
-        super(FedAvgModel, self).__init__()
+        super(SegmentationModel, self).__init__()
         self.args    = args
         channels = []
         if args.backbone == 'res2net50':
@@ -51,4 +51,5 @@ class FedAvgModel(nn.Module):
             self.load_state_dict(state_dict)
         else:
             weight_init(self)
+
 

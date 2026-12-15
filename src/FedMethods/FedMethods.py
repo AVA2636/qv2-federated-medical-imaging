@@ -1,13 +1,5 @@
-"""Public methods retained in the qV2 release."""
+"""Public qV2 training interface."""
 
-from FedMethods.Fairness.Weighted.Public.FedAvgOOD_Weighted_Public_REx import (
-    FedAvgOOD_Weighted_Public_REx,
-)
-from FedMethods.Fairness.Weighted.Public.QV2 import QV2TrainPublic
-from FedMethods.Normal.Public.FedAvg import FedAvgTrainPublic
+from FedMethods.Fairness.Weighted.Public.QV2 import QV2Trainer
 
-__all__ = [
-    'FedAvgOOD_Weighted_Public_REx',
-    'FedAvgTrainPublic',
-    'QV2TrainPublic',
-]
+__all__ = ['QV2Trainer']

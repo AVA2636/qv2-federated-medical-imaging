@@ -1,31 +1,28 @@
 #!/usr/bin/env python3
-"""Reproduce the preliminary validation-selected qV2 protocol.
+"""Locked qV2 experiment matrix for the three verified datasets."""
 
-This runner predates the locked formal protocol in EXPERIMENT_PROTOCOL.md.
-Its outputs are preliminary and must not be reported as flexfair-paper-v1.
-"""
-
-import importlib.util
-import sys
-from pathlib import Path
+from dataclasses import dataclass
 
 
-_SPEC = importlib.util.spec_from_file_location(
-    '_qv2_protocol_base', Path(__file__).with_name('run_ev11_protocol.py')
-)
-protocol = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = protocol
-_SPEC.loader.exec_module(protocol)
+@dataclass(frozen=True)
+class DatasetRun:
+    dataset: str
+    sample_design: str
+    seeds: tuple[int, ...] = (0, 1, 2, 3, 4)
+    epochs: int = 30
 
 
-protocol.METHOD = 'qv2'
-protocol.LABEL = 'qv2'
-protocol.EXPERIMENT_IDS = {
-    'fundus': 'qv2_fundus_full_preliminary_v1',
-    'polyp5': 'qv2_polyp_stratified_5pct_preliminary_v1',
+RUNS = {
+    'fundus': DatasetRun('fundus', 'natural_small_full_training'),
+    'polyp5': DatasetRun('polyp', 'fixed_stratified_5_percent'),
+    'isic5': DatasetRun('isic', 'fixed_stratified_5_percent_non_iid'),
 }
 
 
-if __name__ == '__main__':
-    protocol.main()
+def main():
+    for name, run in RUNS.items():
+        print(name, run)
 
+
+if __name__ == '__main__':
+    main()

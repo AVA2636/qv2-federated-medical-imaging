@@ -1,77 +1,79 @@
-# qV2 method definition
+# qV2 方法定义
 
-qV2 is the sole primary method in this repository. It extends qV1 without
-replacing the inherited EV11/qV1 audit and rollback controller.
+## 1. 方法定位
 
-## 1. FedAvg base
+qV2 面向小样本非 IID 联邦分割。它不是给所有客户端统一增加公平权重，而是在公平信号可靠且确有必要时，优先帮助落后并且改善停滞的客户端，同时保护总体分割性能和最差站点性能。
 
-For client sample counts $n_k$, the base aggregation weight is
+## 2. 固定训练视图审计
 
-$$
-p_k = n_k / \sum_j n_j.
-$$
+每次全局同步后，qV2 使用同一个聚合后模型，在各客户端训练数据的固定、无随机增强视图上计算站点 Soft Dice。验证集和测试集不参与控制器更新。
 
-These are standard FedAvg volume weights, not learned fairness weights.
-
-## 2. qV1 weak-site coefficient
-
-From the fixed training-data audit, let $d_k$ be site Dice and $\bar d$ the
-unweighted site-macro mean. qV1 assigns nonzero control only to below-mean
-sites. Its coefficient combines:
-
-- normalized deficit $\max(0, \bar d-d_k)$;
-- normalized Dice risk $(1-d_k)^q$;
-- a windowed stagnation factor derived from recent accepted progress.
-
-This is the component that keeps attention on a weak site when its improvement
-has stalled.
-
-## 3. qV2 signed deviation correction
-
-qV2 computes
+设第 k 个站点审计 Dice 为 d_k，站点宏平均为：
 
 $$
-\delta_k=d_k-\bar d, \qquad
-g_k=-\delta_k / \max_j |\delta_j|.
+\bar d=\frac{1}{K}\sum_{k=1}^{K}d_k.
 $$
 
-Thus $g_k>0$ for below-mean sites and $g_k<0$ for above-mean sites. The raw
-corrected aggregation factor is
+审计同时估计标准误，并用最佳站点与最差站点之间的可信差距决定公平信号是否足够可靠。这里的可信差距是内部门控量，不等于论文最终报告的 Paper EA。
+
+## 3. 弱客户端与停滞感知
+
+只有 $d_k<\bar d$ 的客户端进入弱客户端重点控制。控制系数由三项相乘：
+
+1. 相对缺口 $\max(0,\bar d-d_k)$；
+2. Dice 风险 $(1-d_k)^q$；
+3. 最近若干已接受轮次的改善停滞程度。
+
+弱客户端持续改善时控制会减弱；改善停滞或候选更新被拒绝时控制会增强。这样可以避免固定高权重长期追逐小样本噪声。
+
+## 4. 有符号偏差聚合
+
+qV2 计算：
 
 $$
-f_k=\max(f_{min}, 1+\alpha w_k+\beta g_k),
+\delta_k=d_k-\bar d,\qquad
+g_k=-\frac{\delta_k}{\max_j|\delta_j|}.
 $$
 
-where $w_k$ is the qV1 weak-site coefficient, $\alpha$ is
-`qv1_max_risk_gain`, $\beta$ is `qv2_gap_gain`, and $f_{min}$ is
-`qv2_min_site_factor`. The candidate weights $p_k f_k$ are normalized, capped,
-and blended with FedAvg according to audit reliability and trust.
-
-If the audit controller is inactive, qV2 returns the exact FedAvg weights.
-
-## 4. Safety and metric distinction
-
-The inherited controller compares each synchronized candidate with the last
-accepted reference using confidence-adjusted Overall Dice and Worst-site Dice.
-Crossing either tolerance triggers immediate rollback. Otherwise, a persistent
-weighted deterioration score can also trigger rollback. The gap term in that
-internal score is the confidence-adjusted best-site minus worst-site Dice
-range inherited from EV11/qV1.
-
-That internal controller range is not the paper's reported EA. Formal reports
-must use the locked definition
+$g_k>0$ 表示站点低于宏平均，应获得有界提升；$g_k<0$ 表示站点高于宏平均，只限制其聚合主导程度。基础聚合权重仍由客户端训练样本量比例给出：
 
 $$
-EA = \max_k |d_k-\bar d|.
+p_k=\frac{n_k}{\sum_j n_j}.
 $$
 
-Audits use fixed views of client training data. Formal validation and test data
-must not be fed back into the controller.
+候选权重为：
 
-## 5. Scope of the small-sample claim
+$$
+\tilde p_k\propto p_k\max\left(f_{min},
+1+\alpha w_k+\beta g_k\right),
+$$
 
-qV2 was designed to be useful when site estimates are noisy and weak sites can
-stall, but it has no explicit rule of the form “if sample ratio is 1%, change
-the algorithm.” Any claim that qV2 is better at 1% or 5% must therefore be
-supported by the locked multi-seed comparison, while large-sample performance
-is a secondary empirical objective.
+其中 $w_k$ 是弱客户端停滞感知系数。候选权重随后归一化、施加单客户端上限，并根据审计可靠性与历史信任强度和基础权重混合。
+
+## 5. 性能安全与回滚
+
+qV2 保存最近一次被接受的全局模型。候选模型若出现以下任一情况，会被回滚：
+
+- 置信调整后的 Overall Dice 超出允许下降幅度；
+- 置信调整后的 Worst-site Dice 超出允许下降幅度；
+- 综合 Overall、Worst-site 和站点差距的连续评分持续恶化。
+
+回滚后控制信任下降；安全接受后信任缓慢恢复。连续回滚会进入短暂恢复期，避免控制器在小样本波动中反复震荡。
+
+## 6. 内部指标与正式 Paper EA
+
+必须区分三种量：
+
+- 有符号偏差控制：$d_k-\bar d$；
+- 内部可靠性门控：最佳站点 Dice 与最差站点 Dice 的可信范围；
+- 正式 Paper EA：由统一结果脚本在固定测试集上计算的客户端 Dice 偏差。
+
+内部控制量用于训练决策，不能直接当作正式测试 EA 报告。qV2 也没有“检测到 5% 就切换公式”的样本比例触发器；小样本优势必须由固定划分、多种子实验验证。
+
+## 7. 五模块流程
+
+1. 固定训练视图性能审计；
+2. 弱客户端识别；
+3. 改善停滞检测；
+4. 风险感知、有符号偏差聚合；
+5. 可靠性门控、性能检查与回滚。

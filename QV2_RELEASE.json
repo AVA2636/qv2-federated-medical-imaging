@@ -1,0 +1,17 @@
+{
+  "method": "qv2",
+  "release_scope": "qv2_only",
+  "supported_datasets": {
+    "fundus": "natural_small_full_training",
+    "polyp": "fixed_stratified_5_percent",
+    "isic": "fixed_stratified_5_percent_non_iid"
+  },
+  "completed_server_experiments": [
+    "fundus",
+    "polyp_5_percent",
+    "isic_5_percent"
+  ],
+  "not_completed": [
+    "polyp_1_percent_qv2_formal"
+  ]
+}

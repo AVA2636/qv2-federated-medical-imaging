@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Training entry point for FedAvg, FlexFair, and the locked qV2 method."""
+"""Training entry point for qV2 medical-image segmentation."""
 
 import argparse
 import os
@@ -15,15 +15,13 @@ from FedBasicFunc.FedBasic import Train
 SITE_COUNTS = {
     'polyp': 2,
     'fundus': 3,
-    'cervical': 4,
-    'prostate': 6,
     'isic': 4,
 }
 
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description='Public medical-image segmentation with FedAvg, FlexFair, or qV2.'
+        description='qV2 federated medical-image segmentation.'
     )
     parser.add_argument('--datapath', default=os.environ.get('QV2_DATA_ROOT', '../data/'))
     parser.add_argument('--test_data_path', default='')
@@ -34,7 +32,6 @@ def build_parser():
     parser.add_argument(
         '--public_dataset', choices=tuple(SITE_COUNTS), default='polyp'
     )
-    parser.add_argument('--method', choices=('fedavg', 'flexfair', 'qv2'), default='qv2')
     parser.add_argument('--cvc', type=int, choices=(0, 1), default=1)
     parser.add_argument('--kva', type=int, choices=(0, 1), default=1)
     parser.add_argument('--fundus_train_only', type=int, choices=(0, 1), default=0)
@@ -71,53 +68,52 @@ def build_parser():
     parser.add_argument('--penalty_weight', type=float, default=1.0)
     parser.add_argument('--fairness_step', type=int, default=0)
     parser.add_argument(
-        '--matched_local_budget', '--fedavg_match_spuv2_budget',
-        dest='fedavg_match_spuv2_budget', type=int, choices=(0, 1), default=1,
-        help='match local-update budgets across FedAvg, FlexFair, and qV2',
+        '--matched_local_budget', type=int, choices=(0, 1), default=1,
+        help='use the locked qV2 local-update budget',
     )
     parser.add_argument('--sequential_fairness_backward', type=int, choices=(0, 1), default=1)
     parser.add_argument('--fairness_amp', type=int, choices=(0, 1), default=0)
 
-    parser.add_argument('--ev1_ea_target', type=float, default=0.01)
-    parser.add_argument('--ev1_ea_hysteresis', type=float, default=0.002)
-    parser.add_argument('--ev1_warmup', type=int, default=2)
-    parser.add_argument('--ev1_worst_weight', type=float, default=1.0)
-    parser.add_argument('--ev1_temperature', type=float, default=0.05)
-    parser.add_argument('--ev1_secondary_task_ratio', type=float, default=0.25)
-    parser.add_argument('--ev1_aggregation_beta', type=float, default=0.25)
-    parser.add_argument('--ev1_aggregation_temperature', type=float, default=0.05)
-    parser.add_argument('--ev1_max_client_weight', type=float, default=0.5)
-    parser.add_argument('--ev1_aggregation_warmup', type=int, default=2)
-    parser.add_argument('--ev1_ema_decay', type=float, default=0.8)
-    parser.add_argument('--ev1_grad_clip', type=float, default=1.0)
-    parser.add_argument('--ev1_eps', type=float, default=1e-8)
+    parser.add_argument('--qv2_opt_ea_target', type=float, default=0.01)
+    parser.add_argument('--qv2_opt_ea_hysteresis', type=float, default=0.002)
+    parser.add_argument('--qv2_opt_warmup', type=int, default=2)
+    parser.add_argument('--qv2_opt_worst_weight', type=float, default=1.0)
+    parser.add_argument('--qv2_opt_temperature', type=float, default=0.05)
+    parser.add_argument('--qv2_opt_secondary_task_ratio', type=float, default=0.25)
+    parser.add_argument('--qv2_opt_aggregation_beta', type=float, default=0.25)
+    parser.add_argument('--qv2_opt_aggregation_temperature', type=float, default=0.05)
+    parser.add_argument('--qv2_opt_max_client_weight', type=float, default=0.5)
+    parser.add_argument('--qv2_opt_aggregation_warmup', type=int, default=2)
+    parser.add_argument('--qv2_opt_ema_decay', type=float, default=0.8)
+    parser.add_argument('--qv2_opt_grad_clip', type=float, default=1.0)
+    parser.add_argument('--qv2_opt_eps', type=float, default=1e-8)
 
-    parser.add_argument('--ev11_audit_ema_decay', type=float, default=0.8)
-    parser.add_argument('--ev11_confidence_z', type=float, default=1.0)
-    parser.add_argument('--ev11_trust_initial', type=float, default=0.5)
-    parser.add_argument('--ev11_trust_min', type=float, default=0.1)
-    parser.add_argument('--ev11_trust_max', type=float, default=1.0)
-    parser.add_argument('--ev11_trust_grow', type=float, default=1.1)
-    parser.add_argument('--ev11_trust_shrink', type=float, default=0.5)
-    parser.add_argument('--ev11_overall_tolerance', type=float, default=0.01)
-    parser.add_argument('--ev11_worst_tolerance', type=float, default=0.01)
+    parser.add_argument('--qv2_audit_ema_decay', type=float, default=0.8)
+    parser.add_argument('--qv2_audit_confidence_z', type=float, default=1.0)
+    parser.add_argument('--qv2_audit_trust_initial', type=float, default=0.5)
+    parser.add_argument('--qv2_audit_trust_min', type=float, default=0.1)
+    parser.add_argument('--qv2_audit_trust_max', type=float, default=1.0)
+    parser.add_argument('--qv2_audit_trust_grow', type=float, default=1.1)
+    parser.add_argument('--qv2_audit_trust_shrink', type=float, default=0.5)
+    parser.add_argument('--qv2_audit_overall_tolerance', type=float, default=0.01)
+    parser.add_argument('--qv2_audit_worst_tolerance', type=float, default=0.01)
 
-    parser.add_argument('--qv1_q', type=float, default=2.0)
-    parser.add_argument('--qv1_warmup_rounds', type=int, default=5)
-    parser.add_argument('--qv1_improvement_target', type=float, default=0.002)
-    parser.add_argument('--qv1_progress_window', type=int, default=3)
-    parser.add_argument('--qv1_success_rounds', type=int, default=2)
-    parser.add_argument('--qv1_min_weak_control', type=float, default=0.25)
-    parser.add_argument('--qv1_max_risk_gain', type=float, default=2.0)
-    parser.add_argument('--qv1_min_active_strength', type=float, default=0.15)
-    parser.add_argument('--qv1_overall_weight', type=float, default=0.25)
-    parser.add_argument('--qv1_worst_weight', type=float, default=0.35)
-    parser.add_argument('--qv1_ea_weight', type=float, default=0.40)
-    parser.add_argument('--qv1_ea_tolerance', type=float, default=0.01)
-    parser.add_argument('--qv1_score_threshold', type=float, default=-1.0)
-    parser.add_argument('--qv1_score_patience', type=int, default=2)
-    parser.add_argument('--qv1_rollback_streak_limit', type=int, default=3)
-    parser.add_argument('--qv1_recovery_rounds', type=int, default=2)
+    parser.add_argument('--qv2_weak_q', type=float, default=2.0)
+    parser.add_argument('--qv2_weak_warmup_rounds', type=int, default=5)
+    parser.add_argument('--qv2_weak_improvement_target', type=float, default=0.002)
+    parser.add_argument('--qv2_weak_progress_window', type=int, default=3)
+    parser.add_argument('--qv2_weak_success_rounds', type=int, default=2)
+    parser.add_argument('--qv2_weak_min_weak_control', type=float, default=0.25)
+    parser.add_argument('--qv2_weak_max_risk_gain', type=float, default=2.0)
+    parser.add_argument('--qv2_weak_min_active_strength', type=float, default=0.15)
+    parser.add_argument('--qv2_weak_overall_weight', type=float, default=0.25)
+    parser.add_argument('--qv2_weak_worst_weight', type=float, default=0.35)
+    parser.add_argument('--qv2_weak_ea_weight', type=float, default=0.40)
+    parser.add_argument('--qv2_weak_ea_tolerance', type=float, default=0.01)
+    parser.add_argument('--qv2_weak_score_threshold', type=float, default=-1.0)
+    parser.add_argument('--qv2_weak_score_patience', type=int, default=2)
+    parser.add_argument('--qv2_weak_rollback_streak_limit', type=int, default=3)
+    parser.add_argument('--qv2_weak_recovery_rounds', type=int, default=2)
 
     parser.add_argument('--qv2_gap_gain', type=float, default=1.0)
     parser.add_argument('--qv2_gap_weight', type=float, default=0.35)
@@ -130,12 +126,12 @@ def validate(parser, args):
         '--batch_size': args.batch_size,
         '--epoch': args.epoch,
         '--com_round': args.com_round,
-        '--ev1_temperature': args.ev1_temperature,
-        '--ev1_aggregation_temperature': args.ev1_aggregation_temperature,
-        '--ev1_grad_clip': args.ev1_grad_clip,
-        '--ev1_eps': args.ev1_eps,
-        '--qv1_improvement_target': args.qv1_improvement_target,
-        '--qv1_ea_tolerance': args.qv1_ea_tolerance,
+        '--qv2_opt_temperature': args.qv2_opt_temperature,
+        '--qv2_opt_aggregation_temperature': args.qv2_opt_aggregation_temperature,
+        '--qv2_opt_grad_clip': args.qv2_opt_grad_clip,
+        '--qv2_opt_eps': args.qv2_opt_eps,
+        '--qv2_weak_improvement_target': args.qv2_weak_improvement_target,
+        '--qv2_weak_ea_tolerance': args.qv2_weak_ea_tolerance,
     }
     for option, value in positive.items():
         if value <= 0:
@@ -146,8 +142,8 @@ def validate(parser, args):
         parser.error('fairness weights cannot be negative')
     if not 0 < args.qv2_min_site_factor <= 1:
         parser.error('--qv2_min_site_factor must be in (0, 1]')
-    if not 0 <= args.ev11_trust_min <= args.ev11_trust_initial <= args.ev11_trust_max <= 1:
-        parser.error('EV11 trust values must satisfy 0 <= min <= initial <= max <= 1')
+    if not 0 <= args.qv2_audit_trust_min <= args.qv2_audit_trust_initial <= args.qv2_audit_trust_max <= 1:
+        parser.error('QV2Audit trust values must satisfy 0 <= min <= initial <= max <= 1')
     if args.public_dataset == 'polyp' and not (args.cvc or args.kva):
         parser.error('at least one polyp client must be enabled')
 
@@ -165,23 +161,22 @@ def configure(args):
     args.kva = bool(args.kva)
     args.nesterov = bool(args.nesterov)
     args.is_same_initial = bool(args.is_same_initial)
-    args.alg = args.method
-    args.fairness_mode = int(args.method == 'flexfair')
+    args.alg = 'qv2'
+    args.method = 'qv2'
+    args.fairness_mode = 1
     args.use_weight = 1
-    args.fairness_baseline = 'rex'
+    args.fairness_objective = 'dice_risk_variance'
     if args.fairness_step <= 0:
         args.fairness_step = 8
-    if args.method in ('flexfair', 'qv2'):
-        args.batch_size = 32
-        args.sequential_fairness_backward = 1
-    weight = 0.0 if args.method == 'fedavg' else args.penalty_weight
+    args.batch_size = 32
+    args.sequential_fairness_backward = 1
     if args.public_dataset != 'polyp':
         args.use_color_exchange = 0
     if args.run_output_root:
         args.savepath = str(
             Path(args.run_output_root).resolve()
-            / args.method
-            / f's{args.seed}_w{weight:g}'
+            / 'qv2'
+            / f's{args.seed}_w{args.penalty_weight:g}'
         ) + os.sep
     return args
 

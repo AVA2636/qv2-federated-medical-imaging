@@ -1,9 +1,0 @@
-{
-  "protocol_id": "flexfair-paper-v1",
-  "status": "locked",
-  "locked_on": "2026-11-21",
-  "source": "Xing et al. 2025, Achieving flexible fairness metrics in federated medical imaging",
-  "supersedes": "validation-selected single-configuration protocol",
-  "change_policy": "explicit user approval and a new protocol_id are required",
-  "pre_lock_qv2_run": "preliminary"
-}

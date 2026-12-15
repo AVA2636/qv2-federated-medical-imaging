@@ -1,4 +1,4 @@
-"""EV1-1: confidence-audited, constraint-first EV1."""
+"""QV2Optimization-1: confidence-audited, constraint-first QV2Optimization."""
 
 import copy
 import math
@@ -8,36 +8,36 @@ import torch
 import torch.nn.functional as F
 from albumentations.pytorch import ToTensorV2
 
-from FedMethods.Fairness.Weighted.Public.EV1 import EV1TrainPublic
+from FedMethods.Fairness.Weighted.Public.QV2Optimization import QV2Optimization
 from FedMethods.FedRequirements import bce_dice
 
 
-class EV11TrainPublic(EV1TrainPublic):
+class QV2Audit(QV2Optimization):
     """Prioritize credible site disparity under utility safety constraints."""
 
-    def __init__(self, DataList, FedAvgModel, args):
-        self.ev11_audit_ema_decay = float(args.ev11_audit_ema_decay)
-        self.ev11_confidence_z = float(args.ev11_confidence_z)
-        self.ev11_trust_initial = float(args.ev11_trust_initial)
-        self.ev11_trust_min = float(args.ev11_trust_min)
-        self.ev11_trust_max = float(args.ev11_trust_max)
-        self.ev11_trust_grow = float(args.ev11_trust_grow)
-        self.ev11_trust_shrink = float(args.ev11_trust_shrink)
-        self.ev11_overall_tolerance = float(args.ev11_overall_tolerance)
-        self.ev11_worst_tolerance = float(args.ev11_worst_tolerance)
-        super().__init__(DataList, FedAvgModel, args)
-        self._ev11_audit_risk_ema = [None] * int(args.site_num)
-        self._ev11_audit_coefficients = None
-        self._ev11_audit_active = False
-        self._ev11_reliability = 0.0
-        self._ev11_trust = self.ev11_trust_initial
-        self._ev11_safety_floor = None
-        self._ev11_pre_sync_state = None
-        self._ev11_last_audit = None
-        self.args.ev11_variant = (
-            'credible_true_ea_constraint_utility_guarded_ev1'
+    def __init__(self, DataList, SegmentationModel, args):
+        self.qv2_audit_ema_decay = float(args.qv2_audit_ema_decay)
+        self.qv2_audit_confidence_z = float(args.qv2_audit_confidence_z)
+        self.qv2_audit_trust_initial = float(args.qv2_audit_trust_initial)
+        self.qv2_audit_trust_min = float(args.qv2_audit_trust_min)
+        self.qv2_audit_trust_max = float(args.qv2_audit_trust_max)
+        self.qv2_audit_trust_grow = float(args.qv2_audit_trust_grow)
+        self.qv2_audit_trust_shrink = float(args.qv2_audit_trust_shrink)
+        self.qv2_audit_overall_tolerance = float(args.qv2_audit_overall_tolerance)
+        self.qv2_audit_worst_tolerance = float(args.qv2_audit_worst_tolerance)
+        super().__init__(DataList, SegmentationModel, args)
+        self._qv2_audit_risk_ema = [None] * int(args.site_num)
+        self._qv2_audit_coefficients = None
+        self._qv2_audit_active = False
+        self._qv2_audit_reliability = 0.0
+        self._qv2_audit_trust = self.qv2_audit_trust_initial
+        self._qv2_audit_safety_floor = None
+        self._qv2_audit_pre_sync_state = None
+        self._qv2_audit_last_audit = None
+        self.args.qv2_audit_variant = (
+            'credible_true_ea_constraint_utility_guarded_qv2_opt'
         )
-        self.args.ev11_audit_scope = (
+        self.args.qv2_audit_scope = (
             'same_global_model_on_client_training_data_no_test_feedback'
         )
 
@@ -46,7 +46,7 @@ class EV11TrainPublic(EV1TrainPublic):
         priority = weight / (1.0 + weight)
         return min(
             1.0,
-            max(0.0, priority * self._ev11_reliability * self._ev11_trust),
+            max(0.0, priority * self._qv2_audit_reliability * self._qv2_audit_trust),
         )
 
     def _fairness_penalty_gradient(
@@ -54,34 +54,34 @@ class EV11TrainPublic(EV1TrainPublic):
         if not full_batch:
             return probe_losses.new_zeros(()), torch.zeros_like(probe_losses)
 
-        weights = sample_counts / sample_counts.sum().clamp_min(self.ev1_eps)
+        weights = sample_counts / sample_counts.sum().clamp_min(self.qv2_opt_eps)
         mean_risk = (weights * probe_losses).sum()
         deviations = probe_losses - mean_risk
         variance_penalty = deviations.pow(2).sum()
-        temperature = max(self.ev1_temperature, self.ev1_eps)
+        temperature = max(self.qv2_opt_temperature, self.qv2_opt_eps)
         smooth_worst = temperature * torch.logsumexp(
             deviations / temperature, dim=0
         )
-        penalty = variance_penalty + self.ev1_worst_weight * smooth_worst
+        penalty = variance_penalty + self.qv2_opt_worst_weight * smooth_worst
 
         gradient = torch.zeros_like(probe_losses)
-        if self._ev11_audit_active and self._ev11_audit_coefficients is not None:
-            gradient = probe_losses.new_tensor(self._ev11_audit_coefficients)
+        if self._qv2_audit_active and self._qv2_audit_coefficients is not None:
+            gradient = probe_losses.new_tensor(self._qv2_audit_coefficients)
 
         self._update_risk_ema(probe_losses.detach().cpu().tolist())
         point_ea = float(
             (probe_losses.detach().max() - probe_losses.detach().min()).cpu()
         )
-        self._ev1_fairness_active = self._ev11_audit_active
-        self.last_ev1_stats.update({
-            'fairness_active': self._ev1_fairness_active,
+        self._qv2_opt_fairness_active = self._qv2_audit_active
+        self.last_qv2_opt_stats.update({
+            'fairness_active': self._qv2_opt_fairness_active,
             'site_dice_risks': probe_losses.detach().cpu().tolist(),
             'weighted_mean_risk': float(mean_risk.detach().cpu()),
             'risk_gap': point_ea,
             'risk_gap_definition': 'max_risk_minus_min_risk',
-            'risk_gap_target': self.ev1_ea_target,
+            'risk_gap_target': self.qv2_opt_ea_target,
             'weakest_site': int(torch.argmax(probe_losses.detach()).cpu()),
-            'flexfair_variance': float(variance_penalty.detach().cpu()),
+            'qv2_controller_variance': float(variance_penalty.detach().cpu()),
             'smooth_worst_risk': float(smooth_worst.detach().cpu()),
             'one_sided_coefficients': gradient.cpu().tolist(),
             'gate_source': 'credible_global_train_audit',
@@ -107,13 +107,13 @@ class EV11TrainPublic(EV1TrainPublic):
         )
         task_norm = self._dot(task_grads, task_grads)
         fair_norm = self._dot(fair_grads, fair_grads)
-        rho = self._control_strength() if fair_norm > self.ev1_eps else 0.0
+        rho = self._control_strength() if fair_norm > self.qv2_opt_eps else 0.0
         projected = False
 
-        if not self._ev1_fairness_active or rho <= self.ev1_eps:
+        if not self._qv2_opt_fairness_active or rho <= self.qv2_opt_eps:
             combined = task_grads
             rho = 0.0
-        elif task_norm <= self.ev1_eps:
+        elif task_norm <= self.qv2_opt_eps:
             combined = fair_grads
             rho = 1.0
         else:
@@ -130,13 +130,13 @@ class EV11TrainPublic(EV1TrainPublic):
             )
             direction_norm = self._dot(direction, direction)
             combined = (
-                task_grads if direction_norm <= self.ev1_eps else
+                task_grads if direction_norm <= self.qv2_opt_eps else
                 self._scale(direction, math.sqrt(task_norm / direction_norm))
             )
 
         for parameter, gradient in zip(parameters, combined):
             parameter.grad = None if gradient is None else gradient.detach().clone()
-        torch.nn.utils.clip_grad_norm_(parameters, self.ev1_grad_clip)
+        torch.nn.utils.clip_grad_norm_(parameters, self.qv2_opt_grad_clip)
         finite = all(
             p.grad is None or torch.isfinite(p.grad).all() for p in parameters
         )
@@ -144,38 +144,38 @@ class EV11TrainPublic(EV1TrainPublic):
             optimizer.step()
         else:
             optimizer.zero_grad()
-        self.last_ev1_stats.setdefault(
-            'ev11_task_projected', [False] * len(self.sub_model_list)
+        self.last_qv2_opt_stats.setdefault(
+            'qv2_audit_task_projected', [False] * len(self.sub_model_list)
         )[site_index] = projected
-        self.last_ev1_stats.setdefault(
-            'ev11_effective_fairness_share', [0.0] * len(self.sub_model_list)
+        self.last_qv2_opt_stats.setdefault(
+            'qv2_audit_effective_fairness_share', [0.0] * len(self.sub_model_list)
         )[site_index] = rho
 
     def _aggregation_weights(self, dataset_size):
-        total = max(sum(dataset_size), self.ev1_eps)
-        fedavg = [size / total for size in dataset_size]
-        if any(value is None for value in self._ev11_audit_risk_ema):
-            return fedavg
-        risks = self._ev11_audit_risk_ema
-        center = sum(weight * risk for weight, risk in zip(fedavg, risks))
-        temperature = max(self.ev1_aggregation_temperature, self.ev1_eps)
+        total = max(sum(dataset_size), self.qv2_opt_eps)
+        base_weights = [size / total for size in dataset_size]
+        if any(value is None for value in self._qv2_audit_risk_ema):
+            return base_weights
+        risks = self._qv2_audit_risk_ema
+        center = sum(weight * risk for weight, risk in zip(base_weights, risks))
+        temperature = max(self.qv2_opt_aggregation_temperature, self.qv2_opt_eps)
         scores = [
             min(2.0, max(0.0, (risk - center) / temperature))
             for risk in risks
         ]
         candidate = self._normalize_capped([
-            weight * math.exp(self.ev1_aggregation_beta * score)
-            for weight, score in zip(fedavg, scores)
-        ], self.ev1_max_client_weight, self.ev1_eps)
-        strength = self._control_strength() if self._ev11_audit_active else 0.0
+            weight * math.exp(self.qv2_opt_aggregation_beta * score)
+            for weight, score in zip(base_weights, scores)
+        ], self.qv2_opt_max_client_weight, self.qv2_opt_eps)
+        strength = self._control_strength() if self._qv2_audit_active else 0.0
         weights = [
             (1.0 - strength) * base + strength * fair
-            for base, fair in zip(fedavg, candidate)
+            for base, fair in zip(base_weights, candidate)
         ]
-        self.last_ev1_stats.update({
-            'ev11_fedavg_weights': fedavg,
-            'ev11_fair_candidate_weights': candidate,
-            'ev11_aggregation_strength': strength,
+        self.last_qv2_opt_stats.update({
+            'qv2_audit_base_weights_weights': base_weights,
+            'qv2_audit_fair_candidate_weights': candidate,
+            'qv2_audit_aggregation_strength': strength,
         })
         return weights
 
@@ -245,8 +245,8 @@ class EV11TrainPublic(EV1TrainPublic):
             site_stats[best_site]['se'] ** 2
             + site_stats[worst_site]['se'] ** 2
         )
-        credible_ea = max(0.0, point_ea - self.ev11_confidence_z * gap_se)
-        reliability = credible_ea / max(point_ea, self.ev1_eps)
+        credible_ea = max(0.0, point_ea - self.qv2_audit_confidence_z * gap_se)
+        reliability = credible_ea / max(point_ea, self.qv2_opt_eps)
         return {
             'site_means': means,
             'overall': overall,
@@ -263,44 +263,44 @@ class EV11TrainPublic(EV1TrainPublic):
 
     def _update_audit_controller(self, site_stats, audit_round):
         current = self._audit_values(site_stats)
-        z = self.ev11_confidence_z
+        z = self.qv2_audit_confidence_z
         rolled_back = False
         action = 'initialize'
-        if self._ev11_safety_floor is None:
-            self._ev11_safety_floor = {
+        if self._qv2_audit_safety_floor is None:
+            self._qv2_audit_safety_floor = {
                 'best_overall': current['overall'],
                 'best_overall_se': current['overall_se'],
                 'best_worst': current['worst'],
                 'best_worst_se': current['worst_se'],
             }
         else:
-            floor = self._ev11_safety_floor
+            floor = self._qv2_audit_safety_floor
             overall_violation = (
                 current['overall'] + z * current['overall_se']
                 < floor['best_overall'] - z * floor['best_overall_se']
-                - self.ev11_overall_tolerance
+                - self.qv2_audit_overall_tolerance
             )
             worst_violation = (
                 current['worst'] + z * current['worst_se']
                 < floor['best_worst'] - z * floor['best_worst_se']
-                - self.ev11_worst_tolerance
+                - self.qv2_audit_worst_tolerance
             )
             if overall_violation or worst_violation:
                 rolled_back = True
                 action = 'rollback'
-                self._ev11_trust = max(
-                    self.ev11_trust_min,
-                    self._ev11_trust * self.ev11_trust_shrink,
+                self._qv2_audit_trust = max(
+                    self.qv2_audit_trust_min,
+                    self._qv2_audit_trust * self.qv2_audit_trust_shrink,
                 )
-                if self._ev11_pre_sync_state is not None:
-                    self.global_model.load_state_dict(self._ev11_pre_sync_state)
+                if self._qv2_audit_pre_sync_state is not None:
+                    self.global_model.load_state_dict(self._qv2_audit_pre_sync_state)
                     for model in self.sub_model_list:
-                        model.load_state_dict(self._ev11_pre_sync_state)
+                        model.load_state_dict(self._qv2_audit_pre_sync_state)
             else:
                 action = 'accept'
-                self._ev11_trust = min(
-                    self.ev11_trust_max,
-                    self._ev11_trust * self.ev11_trust_grow,
+                self._qv2_audit_trust = min(
+                    self.qv2_audit_trust_max,
+                    self._qv2_audit_trust * self.qv2_audit_trust_grow,
                 )
                 if current['overall'] > floor['best_overall']:
                     floor['best_overall'] = current['overall']
@@ -310,57 +310,57 @@ class EV11TrainPublic(EV1TrainPublic):
                     floor['best_worst_se'] = current['worst_se']
 
         if not rolled_back:
-            decay = self.ev11_audit_ema_decay
+            decay = self.qv2_audit_ema_decay
             for index, mean in enumerate(current['site_means']):
                 risk = 1.0 - mean
-                previous = self._ev11_audit_risk_ema[index]
-                self._ev11_audit_risk_ema[index] = (
+                previous = self._qv2_audit_risk_ema[index]
+                self._qv2_audit_risk_ema[index] = (
                     risk if previous is None
                     else decay * previous + (1.0 - decay) * risk
                 )
-            minimum = min(self._ev11_audit_risk_ema)
+            minimum = min(self._qv2_audit_risk_ema)
             deficits = [
                 max(0.0, risk - minimum)
-                for risk in self._ev11_audit_risk_ema
+                for risk in self._qv2_audit_risk_ema
             ]
             maximum = max(deficits, default=0.0)
-            self._ev11_audit_coefficients = [
-                value / max(maximum, self.ev1_eps) for value in deficits
+            self._qv2_audit_coefficients = [
+                value / max(maximum, self.qv2_opt_eps) for value in deficits
             ]
-            self._ev11_reliability = current['reliability']
-            upper = self.ev1_ea_target + self.ev1_ea_hysteresis
-            lower = max(0.0, self.ev1_ea_target - self.ev1_ea_hysteresis)
-            if audit_round < self.ev1_warmup:
-                self._ev11_audit_active = False
-            elif self._ev11_audit_active:
-                self._ev11_audit_active = current['credible_ea'] > lower
+            self._qv2_audit_reliability = current['reliability']
+            upper = self.qv2_opt_ea_target + self.qv2_opt_ea_hysteresis
+            lower = max(0.0, self.qv2_opt_ea_target - self.qv2_opt_ea_hysteresis)
+            if audit_round < self.qv2_opt_warmup:
+                self._qv2_audit_active = False
+            elif self._qv2_audit_active:
+                self._qv2_audit_active = current['credible_ea'] > lower
             else:
-                self._ev11_audit_active = current['credible_ea'] > upper
+                self._qv2_audit_active = current['credible_ea'] > upper
 
-        self._ev1_fairness_active = self._ev11_audit_active
+        self._qv2_opt_fairness_active = self._qv2_audit_active
         current.update({
             'action': action,
             'rolled_back': rolled_back,
             'audit_round': audit_round,
         })
-        self._ev11_last_audit = current
-        self.last_ev1_stats.update({
-            'ev11_audit': dict(current),
-            'ev11_audit_active': self._ev11_audit_active,
-            'ev11_audit_risk_ema': list(self._ev11_audit_risk_ema),
-            'ev11_audit_coefficients': (
-                None if self._ev11_audit_coefficients is None
-                else list(self._ev11_audit_coefficients)
+        self._qv2_audit_last_audit = current
+        self.last_qv2_opt_stats.update({
+            'qv2_audit_audit': dict(current),
+            'qv2_audit_active': self._qv2_audit_active,
+            'qv2_audit_risk_ema': list(self._qv2_audit_risk_ema),
+            'qv2_audit_coefficients': (
+                None if self._qv2_audit_coefficients is None
+                else list(self._qv2_audit_coefficients)
             ),
-            'ev11_reliability': self._ev11_reliability,
-            'ev11_trust': self._ev11_trust,
-            'ev11_control_strength': self._control_strength(),
-            'ev11_safety_floor': dict(self._ev11_safety_floor),
-            'audit_scope': self.args.ev11_audit_scope,
+            'qv2_audit_reliability': self._qv2_audit_reliability,
+            'qv2_audit_trust': self._qv2_audit_trust,
+            'qv2_audit_control_strength': self._control_strength(),
+            'qv2_audit_safety_floor': dict(self._qv2_audit_safety_floor),
+            'audit_scope': self.args.qv2_audit_scope,
         })
 
     def _sync_global_models(self, dataset_size, dataset_total_size, audit_round):
-        self._ev11_pre_sync_state = {
+        self._qv2_audit_pre_sync_state = {
             key: value.detach().cpu().clone()
             for key, value in self.global_model.state_dict().items()
         }
@@ -372,4 +372,6 @@ class EV11TrainPublic(EV1TrainPublic):
         self._update_audit_controller(
             self._audit_global_train_model(), audit_round
         )
-        print('[EV1-1 audit] ' + str(self.last_ev1_stats['ev11_audit']))
+        print('[QV2Optimization-1 audit] ' + str(self.last_qv2_opt_stats['qv2_audit_audit']))
+
+
